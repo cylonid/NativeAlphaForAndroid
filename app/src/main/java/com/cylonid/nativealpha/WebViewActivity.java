@@ -721,12 +721,25 @@ public class WebViewActivity extends AppCompatActivity implements EasyPermission
                                     Intent intent) {
 
         super.onActivityResult(requestCode, resultCode, intent);
-        if (resultCode == RESULT_CANCELED && requestCode == CODE_OPEN_FILE) {
-            this.filePathCallback.onReceiveValue(null);
-        } else if (resultCode == RESULT_OK && requestCode == CODE_OPEN_FILE) {
-            filePathCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, intent));
-            filePathCallback = null;
+        if (requestCode != CODE_OPEN_FILE || filePathCallback == null) return;
+        ValueCallback<Uri[]> callback = filePathCallback;
+        filePathCallback = null;
+        if (resultCode != RESULT_OK || intent == null) {
+            callback.onReceiveValue(null);
+            return;
         }
+        // Multi-select pickers can return all URIs in ClipData and leave Intent.data empty.
+        ClipData clips = intent.getClipData();
+        if (clips != null && clips.getItemCount() > 0) {
+            List<Uri> selected = new ArrayList<>();
+            for (int i = 0; i < clips.getItemCount(); i++) {
+                Uri uri = clips.getItemAt(i).getUri();
+                if (uri != null && "content".equals(uri.getScheme())) selected.add(uri);
+            }
+            callback.onReceiveValue(selected.isEmpty() ? null : selected.toArray(new Uri[0]));
+            return;
+        }
+        callback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, intent));
     }
 
 
